@@ -168,7 +168,7 @@ aspect bk => sub {
 	my $model = $META{$cls};
 	my $name = $feature->{name};
 
-	my $ref = Aion::Aya::Model->get_ref($feature);
+	my $ref = Aion::Aya::Model->get_bk($feature);
 	my $ref_field = $value =~ s/^-//r;
 
 	my $field = {
@@ -210,7 +210,7 @@ aspect m2m => sub {
 		bk_col => Option[Aion::Aya::Table->OptionColumn],
 	])->validate($value, "$name/m2m") if ref $value;
 
-	my $ref_cls = Aion::Aya::Model->get_ref($feature);
+	my $ref_cls = Aion::Aya::Model->get_bk($feature);
 	my $ref_model = Aion::Aya::Model->get($ref_cls);
 
 	my $ref_field = ref $value? $value->{ref_field} // 'id': 'id';
