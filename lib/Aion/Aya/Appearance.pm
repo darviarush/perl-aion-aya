@@ -326,7 +326,7 @@ sub _emit_entity {
 sub transaction {
 	my ($self) = @_;
 	
-	Transaction->new();
+	Transaction->new;
 }
 
 1;

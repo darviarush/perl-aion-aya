@@ -1,0 +1,258 @@
+!ru:en
+# NAME
+
+Aion::Aya::Adapter::Iterator::DBI - адаптер на DBI: пул соединений, транзакции и итераторы по SELECT
+
+# SYNOPSIS
+
+Файл lib/DBIExample.pm:
+```perl
+package DBIExample;
+use common::sense;
+
+use DBI;
+use Aion::Aya::Adapter::Iterator::DBI;
+use Aion::Aya::Adapter::Transform::SQL;
+use Aion::Aya::Iterator;
+
+# Iterator — роль, конструктор создаёт Aion::initialize
+Aion::Aya::Iterator->Aion::initialize;
+
+package DBIExample::Book {
+	use Aion with => 'Aion::Aya';
+
+	presents 'book';
+
+	has title => (is => 'ro', isa => Str, col => 1);
+}
+
+package DBIExample;
+
+# DBD::Mem хранит данные в соединении, поэтому соединение создаём сами и держим в пуле
+our $adapter = bless {
+	dsn => 'DBI:Mem:',
+	attr => {},
+	free_connects => [],
+	max_free_connects => 10,
+	in_transaction => {},
+	transformator => Aion::Aya::Adapter::Transform::SQL->new,
+}, 'Aion::Aya::Adapter::Iterator::DBI';
+
+our $dbh = $adapter->make_connect;
+$dbh->do('CREATE TABLE book (title text)');
+$dbh->do("INSERT INTO book VALUES ('Clarissa')");
+push @{$adapter->free_connects}, $dbh;
+
+1;
+```
+
+```perl
+use DBIExample;
+
+my $iterator = $DBIExample::adapter->raw_iterator('SELECT title FROM book');
+
+ref $iterator    # -> 'Aion::Aya::Iterator'
+$iterator->next->{title} # -> 'Clarissa'
+$iterator->next  # -> undef
+```
+
+# DESCRIPTION
+
+`Aion::Aya::Adapter::Iterator::DBI` — реализация роли `Aion::Aya::Adapter` поверх `DBI`. Он умеет:
+
+- держать **пул соединений** (`free_connects`/`max_free_connects`) и выдавать их через `connect`, возвращать через `finish`;
+- вести **транзакции**, привязанные к текущему волокну `Coro` (`in_transaction`);
+- порождать **итераторы** (`iterator` по `Aion::Aya::Query`, `raw_iterator` по SQL) и двигать их по строкам (`next`);
+- выполнять **DML** (`execute`) и отдавать число затронутых строк.
+
+Работа с БД вынесена в переопределяемые методы-«хуки»: `make_connect`, `prepare`, `fetchrow`, `do`, `ping`, `default_dsn`. Драйвер диалекта (`Aion::Aya::Adapter::MemAdapter` для `DBI:Mem:`) наследует этот адаптер и меняет их (например, `default_dsn`).
+
+Сессия итератора — хеш, который адаптер наполняет лениво в `next`: `dbh` (соединение), `sth` (подготовленный запрос), а также `query` (объект запроса) или `sql` (готовый SQL).
+
+# FEATURES
+
+## dsn
+
+DSN соединения. По умолчанию — результат `default_dsn`.
+
+## login
+
+Логин (может отсутствовать).
+
+## password
+
+Пароль (может отсутствовать).
+
+## attr
+
+Дополнительные атрибуты `DBI->connect`. `RaiseError`/`PrintError` адаптер выставляет сам.
+
+## free_connects
+
+Пул свободных соединений (`dbh`). При `connect` они выдаются, при `finish` возвращаются.
+
+## max_free_connects
+
+Максимум соединений в пуле (по умолчанию 10, настраивается ключом `aion.aya.max_free_connects`). Когда пул полон, `finish` закрывает соединение.
+
+## in_transaction
+
+Открытые транзакции по адресу текущего `Coro` (см. `coro_current`).
+
+# SUBROUTINES
+
+## default_dsn ()
+
+DSN по умолчанию для диалекта. В базовом классе — пустая строка; драйвер переопределяет (`MemAdapter` → `DBI:Mem:`).
+
+```perl
+bless({}, 'Aion::Aya::Adapter::Iterator::DBI')->default_dsn # -> ''
+```
+
+## coro_current ()
+
+Адрес текущего волокна `Coro` в виде строки (`pack 'J', refaddr $Coro::current`). По нему ведутся транзакции.
+
+```perl
+length bless({}, 'Aion::Aya::Adapter::Iterator::DBI')->coro_current # -> 8
+```
+
+## begin_transaction ($transaction)
+
+Регистрирует транзакцию для текущего `Coro`. Если транзакция в этом волокне уже открыта — исключение `Transaction beginned!`.
+
+## commit ($transaction)
+
+Фиксирует транзакцию: коммитит все её соединения и возвращает их в пул. Если транзакции нет — `Other transaction beginned. Commit failed!`.
+
+## rollback ($transaction)
+
+Откатывает транзакцию аналогично `commit`.
+
+## connect ()
+
+Выдаёт соединение: сначала ищет живое (`ping`) в `free_connects`, иначе создаёт `make_connect`. Если открыта транзакция, новое соединение добавляется в неё.
+
+```perl
+use DBIExample;
+
+my $dbh = $DBIExample::adapter->connect;
+
+ref $dbh # -> 'DBI::db'
+```
+
+## finish ($dbh)
+
+Возвращает соединение в пул (или закрывает, если пул полон). Соединение, принадлежащее открытой транзакции, не трогается.
+
+```perl
+use DBIExample;
+
+$DBIExample::adapter->finish($DBIExample::dbh);
+
+scalar @{$DBIExample::adapter->free_connects} # -> 1
+```
+
+## raw_iterator ($sql)
+
+Порождает `Aion::Aya::Iterator` для готового SQL: `session => { sql => $sql }`. `next` отдаёт «сырые» строки (`HashRef`).
+
+```perl
+use DBIExample;
+
+my $iterator = $DBIExample::adapter->raw_iterator('SELECT title FROM book');
+
+ref $iterator # -> 'Aion::Aya::Iterator'
+```
+
+## iterator ($query)
+
+Порождает `Aion::Aya::Iterator` для `Aion::Aya::Query`: `session => { query => $query }`. В `next` SQL получается из `transformator->transform`, а строки становятся объектами класса `$query->from` (или прокси-наследника).
+
+```perl
+use DBIExample;
+use Aion::Aya::Query;
+
+my $iterator = $DBIExample::adapter->iterator(Aion::Aya::Query->new(from => 'DBIExample::Book'));
+
+ref $iterator # -> 'Aion::Aya::Iterator'
+```
+
+## next ($session)
+
+Следующая строка из сессии.
+
+```perl
+use DBIExample;
+
+my $iterator = $DBIExample::adapter->raw_iterator('SELECT title FROM book');
+my $row = $iterator->next;
+
+$row->{title} # -> 'Clarissa'
+$iterator->next # -> undef
+```
+
+Логика:
+
+1. при первом вызове открывает соединение (`dbh`) и готовит запрос (`sth`), если их нет;
+2. берёт строку через `fetchrow`;
+3. если строка есть — для `sql` отдаёт хеш, для `query` — сущность;
+4. если строк нет — закрывает `sth`, возвращает `dbh` в пул и `undef`; следующий вызов снова откроет соединение.
+
+## execute ($query)
+
+Выполняет `insert`/`update`/`delete`: превращает запрос в SQL, берёт соединение, вызывает `do`, возвращает соединение в пул. Возвращает число затронутых строк (`int`).
+
+## do ($dbh, $sql)
+
+Выполняет операцию на соединении (`$dbh->do($sql)`). Хук для наследников.
+
+## fetchrow ($sth)
+
+Читает строку как хеш (`fetchrow_hashref`). Хук для наследников.
+
+## prepare ($dbh, $sql)
+
+Готовит и запускает запрос, возвращает `sth`. Хук для наследников.
+
+## make_connect ()
+
+Создаёт новое соединение через `DBI->connect` с `dsn`/`login`/`password`/`attr` и `RaiseError => 1, PrintError => 0`. Хук для наследников.
+
+```perl
+use DBIExample;
+
+my $dbh = $DBIExample::adapter->make_connect;
+
+ref $dbh # -> 'DBI::db'
+```
+
+## ping ($dbh)
+
+Проверяет соединение (`$dbh->ping`) и включает `AutoCommit`. Хук для наследников.
+
+```perl
+use DBIExample;
+
+$DBIExample::adapter->ping($DBIExample::dbh) # -> 1
+```
+
+# GOTCHAS
+
+* **`new` не появляется сам.** Пакет — роль (`use Aion -role`), а роль `Aion` не ставит `new`. У `Aion::Aya::Adapter::Iterator::DBI` нет `new`, пока не вызван `Aion::initialize`, да и после этого он требует реализовать `next_val`. Кроме того, `next` в роли `Aion::Aya::Adapter` объявлен как `Hashref` (а не `HashRef`), поэтому `with` даёт `Signature mismatch`. В примерах объект создаётся через `bless`.
+* **Методы фич роли недоступны на `bless`-объекте.** `transformator` объявлен в роли `Aion::Aya::Adapter`, поэтому его геттер существует только у класса, собранного `Aion::initialize`. На `bless`-объекте вызывается напрямую `$self->{transformator}`; в примерах `transformator` не нужен, так как используется `raw_iterator`.
+* **`DBD::Mem` хранит данные в соединении.** Поэтому `connect` после `make_connect` создаёт **новое** соединение, и таблицы не видны. В примерах соединение кладётся в `free_connects`, чтобы `connect` вернул именно его. На реальной базе это не нужно.
+* **`MemAdapter` не поднимается.** `Aion::Aya::Adapter::MemAdapter->new` падает (`Requires subroutine iterator!`), поэтому в примерах адаптер создаётся `bless`.
+* **`next` одноразовый.** После `undef` сессия освобождена; следующий `next` начнёт запрос заново (если запрос воспроизводим), а не продолжит курсор.
+
+# AUTHOR
+
+Yaroslav O. Kosmina <dart@cpan.org>
+
+# LICENSE
+
+⚖ **Perl5**
+
+# COPYRIGHT
+
+The Aion::Aya::Adapter::Iterator::DBI module is copyright © 2026 Yaroslav O. Kosmina. Rusland. All rights reserved.

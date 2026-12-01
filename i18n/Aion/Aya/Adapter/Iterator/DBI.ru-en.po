@@ -1,0 +1,128 @@
+msgid "Aion::Aya::Adapter::Iterator::DBI - адаптер на DBI: пул соединений, транзакции и итераторы по SELECT"
+msgstr "Aion::Aya::Adapter::Iterator::DBI - adapter to DBI: connection pool, transactions and iterators by SELECT"
+
+msgid "Файл lib/DBIExample.pm:"
+msgstr "File lib/DBIExample.pm:"
+
+msgid "`Aion::Aya::Adapter::Iterator::DBI` — реализация роли `Aion::Aya::Adapter` поверх `DBI`. Он умеет:"
+msgstr "`Aion::Aya::Adapter::Iterator::DBI` is an implementation of the `Aion::Aya::Adapter` role on top of `DBI`. He can:"
+
+msgid ""
+"- держать **пул соединений** (`free_connects`/`max_free_connects`) и выдавать их через `connect`, возвращать через `finish`;\n"
+"- вести **транзакции**, привязанные к текущему волокну `Coro` (`in_transaction`);\n"
+"- порождать **итераторы** (`iterator` по `Aion::Aya::Query`, `raw_iterator` по SQL) и двигать их по строкам (`next`);\n"
+"- выполнять **DML** (`execute`) и отдавать число затронутых строк."
+msgstr ""
+"- keep a **pool of connections** (`free_connects`/`max_free_connects`) and issue them via `connect`, return via `finish`;\n"
+"- conduct **transactions** tied to the current `Coro` fiber (`in_transaction`);\n"
+"- generate **iterators** (`iterator` by `Aion::Aya::Query`, `raw_iterator` by SQL) and move them along rows (`next`);\n"
+"- execute **DML** (`execute`) and return the number of affected rows."
+
+msgid "Работа с БД вынесена в переопределяемые методы-«хуки»: `make_connect`, `prepare`, `fetchrow`, `do`, `ping`, `default_dsn`. Драйвер диалекта (`Aion::Aya::Adapter::MemAdapter` для `DBI:Mem:`) наследует этот адаптер и меняет их (например, `default_dsn`)."
+msgstr "Working with the database is included in overridden hook methods: `make_connect`, `prepare`, `fetchrow`, `do`, `ping`, `default_dsn`. The dialect driver (`Aion::Aya::Adapter::MemAdapter` for `DBI:Mem:`) inherits this adapter and changes them (for example, `default_dsn`)."
+
+msgid "Сессия итератора — хеш, который адаптер наполняет лениво в `next`: `dbh` (соединение), `sth` (подготовленный запрос), а также `query` (объект запроса) или `sql` (готовый SQL)."
+msgstr "The iterator session is a hash that the adapter fills lazily into `next`: `dbh` (connection), `sth` (prepared query), and `query` (query object) or `sql` (prepared SQL)."
+
+msgid "DSN соединения. По умолчанию — результат `default_dsn`."
+msgstr "Connection DSN. Default is the result of `default_dsn`."
+
+msgid "Логин (может отсутствовать)."
+msgstr "Login (may be missing)."
+
+msgid "Пароль (может отсутствовать)."
+msgstr "Password (may be missing)."
+
+msgid "Дополнительные атрибуты `DBI->connect`. `RaiseError`/`PrintError` адаптер выставляет сам."
+msgstr "Additional attributes `DBI->connect`. The adapter sets `RaiseError`/`PrintError` itself."
+
+msgid "Пул свободных соединений (`dbh`). При `connect` они выдаются, при `finish` возвращаются."
+msgstr "Pool of free connections (`dbh`). On `connect` they are issued, on `finish` they are returned."
+
+msgid "Максимум соединений в пуле (по умолчанию 10, настраивается ключом `aion.aya.max_free_connects`). Когда пул полон, `finish` закрывает соединение."
+msgstr "Maximum connections in the pool (default 10, configured with the `aion.aya.max_free_connects` key). When the pool is full, `finish` closes the connection."
+
+msgid "Открытые транзакции по адресу текущего `Coro` (см. `coro_current`)."
+msgstr "Open transactions at the address of the current `Coro` (see `coro_current`)."
+
+msgid "DSN по умолчанию для диалекта. В базовом классе — пустая строка; драйвер переопределяет (`MemAdapter` → `DBI:Mem:`)."
+msgstr "Default DSN for dialect. In the base class - an empty string; driver overrides (`MemAdapter` → `DBI:Mem:`)."
+
+msgid "Адрес текущего волокна `Coro` в виде строки (`pack 'J', refaddr $Coro::current`). По нему ведутся транзакции."
+msgstr "Address of the current `Coro` fiber as a string (`pack 'J', refaddr $Coro::current`). Transactions are carried out on it."
+
+msgid "Регистрирует транзакцию для текущего `Coro`. Если транзакция в этом волокне уже открыта — исключение `Transaction beginned!`."
+msgstr "Logs a transaction for the current `Coro`. If a transaction in this fiber is already open, the exception is `Transaction begun!`."
+
+msgid "Фиксирует транзакцию: коммитит все её соединения и возвращает их в пул. Если транзакции нет — `Other transaction beginned. Commit failed!`."
+msgstr "Commits a transaction: commits all its connections and returns them to the pool. If there is no transaction - `Other transaction begun. Commit failed!`."
+
+msgid "Откатывает транзакцию аналогично `commit`."
+msgstr "Rolls back a transaction similar to `commit`."
+
+msgid "Выдаёт соединение: сначала ищет живое (`ping`) в `free_connects`, иначе создаёт `make_connect`. Если открыта транзакция, новое соединение добавляется в неё."
+msgstr "Issues a connection: first looks for a live connection (`ping`) in `free_connects`, otherwise creates `make_connect`. If a transaction is open, a new connection is added to it."
+
+msgid "Возвращает соединение в пул (или закрывает, если пул полон). Соединение, принадлежащее открытой транзакции, не трогается."
+msgstr "Returns the connection to the pool (or closes if the pool is full). The connection belonging to the open transaction is not touched."
+
+msgid "Порождает `Aion::Aya::Iterator` для готового SQL: `session => { sql => $sql }`. `next` отдаёт «сырые» строки (`HashRef`)."
+msgstr "Spawns `Aion::Aya::Iterator` for ready SQL: `session => { sql => $sql }`. `next` gives raw strings (`HashRef`)."
+
+msgid "Порождает `Aion::Aya::Iterator` для `Aion::Aya::Query`: `session => { query => $query }`. В `next` SQL получается из `transformator->transform`, а строки становятся объектами класса `$query->from` (или прокси-наследника)."
+msgstr "Spawns `Aion::Aya::Iterator` for `Aion::Aya::Query`: `session => { query => $query }`. In `next`, SQL is obtained from `transformator->transform`, and the rows become objects of the `$query->from` class (or proxy-derived)."
+
+msgid "Следующая строка из сессии."
+msgstr "The following line is from the session."
+
+msgid "Логика:"
+msgstr "Logics:"
+
+msgid ""
+"1. при первом вызове открывает соединение (`dbh`) и готовит запрос (`sth`), если их нет;\n"
+"2. берёт строку через `fetchrow`;\n"
+"3. если строка есть — для `sql` отдаёт хеш, для `query` — сущность;\n"
+"4. если строк нет — закрывает `sth`, возвращает `dbh` в пул и `undef`; следующий вызов снова откроет соединение."
+msgstr ""
+"1. on the first call, opens a connection (`dbh`) and prepares a request (`sth`), if there are none;\n"
+"2. takes a line using `fetchrow`;\n"
+"3. if there is a line - for `sql` it gives the hash, for `query` it gives the entity;\n"
+"4. if there are no lines, closes `sth`, returns `dbh` to the pool and `undef`; the next call will open the connection again."
+
+msgid "Выполняет `insert`/`update`/`delete`: превращает запрос в SQL, берёт соединение, вызывает `do`, возвращает соединение в пул. Возвращает число затронутых строк (`int`)."
+msgstr "Performs `insert`/`update`/`delete`: turns the query into SQL, takes a connection, calls `do`, returns the connection to the pool. Returns the number of rows affected (`int`)."
+
+msgid "Выполняет операцию на соединении (`$dbh->do($sql)`). Хук для наследников."
+msgstr "Performs an operation on a connection (`$dbh->do($sql)`). Hook for heirs."
+
+msgid "Читает строку как хеш (`fetchrow_hashref`). Хук для наследников."
+msgstr "Reads a string as a hash (`fetchrow_hashref`). Hook for heirs."
+
+msgid "Готовит и запускает запрос, возвращает `sth`. Хук для наследников."
+msgstr "Prepares and runs the request, returning `sth`. Hook for heirs."
+
+msgid "Создаёт новое соединение через `DBI->connect` с `dsn`/`login`/`password`/`attr` и `RaiseError => 1, PrintError => 0`. Хук для наследников."
+msgstr "Creates a new connection via `DBI->connect` with `dsn`/`login`/`password`/`attr` and `RaiseError => 1, PrintError => 0`. Hook for heirs."
+
+msgid "Проверяет соединение (`$dbh->ping`) и включает `AutoCommit`. Хук для наследников."
+msgstr "Checks the connection (`$dbh->ping`) and enables `AutoCommit`. Hook for heirs."
+
+msgid ""
+"* **`new` не появляется сам.** Пакет — роль (`use Aion -role`), а роль `Aion` не ставит `new`. У `Aion::Aya::Adapter::Iterator::DBI` нет `new`, пока не вызван `Aion::initialize`, да и после этого он требует реализовать `next_val`. Кроме того, `next` в роли `Aion::Aya::Adapter` объявлен как `Hashref` (а не `HashRef`), поэтому `with` даёт `Signature mismatch`. В примерах объект создаётся через `bless`.\n"
+"* **Методы фич роли недоступны на `bless`-объекте.** `transformator` объявлен в роли `Aion::Aya::Adapter`, поэтому его геттер существует только у класса, собранного `Aion::initialize`. На `bless`-объекте вызывается напрямую `$self->{transformator}`; в примерах `transformator` не нужен, так как используется `raw_iterator`.\n"
+"* **`DBD::Mem` хранит данные в соединении.** Поэтому `connect` после `make_connect` создаёт **новое** соединение, и таблицы не видны. В примерах соединение кладётся в `free_connects`, чтобы `connect` вернул именно его. На реальной базе это не нужно.\n"
+"* **`MemAdapter` не поднимается.** `Aion::Aya::Adapter::MemAdapter->new` падает (`Requires subroutine iterator!`), поэтому в примерах адаптер создаётся `bless`.\n"
+"* **`next` одноразовый.** После `undef` сессия освобождена; следующий `next` начнёт запрос заново (если запрос воспроизводим), а не продолжит курсор."
+msgstr ""
+"* **`new` does not appear itself.** The package is a role (`use Aion -role`), and the role `Aion` does not put `new`. `Aion::Aya::Adapter::Iterator::DBI` does not have `new` until `Aion::initialize` is called, and even then it requires implementing `next_val`. Also, `next` in the role of `Aion::Aya::Adapter` is declared as `Hashref` (not `HashRef`), so `with` gives `Signature mismatch`. In the examples, the object is created using `bless`.\n"
+"* **Role feature methods are not available on a `bless` object.** `transformator` is declared in the `Aion::Aya::Adapter` role, so its getter exists only in the class assembled by `Aion::initialize`. On a `bless` object, `$self->{transformator}` is called directly; in the examples, `transformator` is not needed, since `raw_iterator` is used.\n"
+"* **`DBD::Mem` stores data in a connection.** Therefore `connect` after `make_connect` creates a **new** connection and the tables are not visible. In the examples, the connection is placed in `free_connects` so that `connect` returns exactly that. On a real basis this is not necessary.\n"
+"* **`MemAdapter` does not rise.** `Aion::Aya::Adapter::MemAdapter->new` falls (`Requires subroutine iterator!`), so in the examples the adapter is created `bless`.\n"
+"* **`next` is one-time only.** After `undef` the session is released; the next `next` will start the query over (if the query is reproducible) rather than continuing the cursor."
+
+msgid "⚖ **Perl5**"
+msgstr "⚖ **Perl5**"
+
+msgid "The Aion::Aya::Adapter::Iterator::DBI module is copyright © 2026 Yaroslav O. Kosmina. Rusland. All rights reserved."
+msgstr "The Aion::Aya::Adapter::Iterator::DBI module is copyright © 2026 Yaroslav O. Kosmina. Rusland. All rights reserved."
+
