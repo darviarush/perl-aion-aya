@@ -27,6 +27,9 @@ has gender => (is => 'ro', isa => Enum['male', 'female'], col => 1, index => 1);
 # Books who written the author
 has books => (is => 'ro', isa => ArrayRef[Book], bk => -author);
 
+# Books written in collaboration
+has cobooks => (is => 'ro', isa => ArrayRef[Book], bk => -coauthors);
+
 1;
 ```
 
@@ -49,6 +52,12 @@ has title => (is => 'rw', isa => NonEmptyStr, col => 1, unique => 1);
 
 # Author who written a book
 has author => (is => 'rw', isa => Author, ref => -books);
+
+# Co-authors who written a book with an author
+has coauthors => (
+	is => 'rw',
+	isa => ArrayRef[Author],
+	m2m => {table => -co_authors_books, ref => -cobooks});
 
 1;
 ```

@@ -30,7 +30,7 @@ use common::sense; use open qw/:std :utf8/;  use Carp qw//; use Cwd qw//; use Fi
 #@> lib/Liberia/Storage/Author/Author.pm
 #>> package Liberia::Storage::Author::Author;
 #>> use common::sense;
-#>> use constant Book => 'Liberia::Storage::Book::Book';
+#>> use aliased 'Liberia::Storage::Book::Book';
 #>> 
 #>> use Aion with => 'Aion::Aya';
 #>> 
@@ -59,7 +59,7 @@ use common::sense; use open qw/:std :utf8/;  use Carp qw//; use Cwd qw//; use Fi
 #@> lib/Liberia/Storage/Book/Book.pm
 #>> package Liberia::Storage::Book::Book;
 #>> use common::sense;
-#>> use constant Author => 'Liberia::Storage::Author::Author';
+#>> use aliased 'Liberia::Storage::Author::Author';
 #>> 
 #>> use Aion with => 'Aion::Aya';
 #>> 

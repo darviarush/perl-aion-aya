@@ -8,32 +8,36 @@ use Aion::Aya::Table;
 use Aion;
 
 BEGIN {
+	*Id = \&Aion::Aya::Table::Id;
+
+	subtype 'Od', as StrMatch[qr/^-?[a-z_]\w*/ai];
+
 	subtype 'PrimaryKey', as Dict[
-		fields => ArrayRef[Str],
+		fields => ArrayRef[&Id],
 		options => Option[ArrayRef[Str]],
 	];
 
 	subtype 'Key', as Dict[
-		name => Str,
-		fields => ArrayRef[Str],
+		name => &Id,
+		fields => ArrayRef[&Id],
 		options => Option[ArrayRef[Str]],
 	];
 
 	subtype 'ForeignKey', as Dict[
-		name => Str,
+		name => &Id,
 		to_class => PackageName,
-		fields => ArrayRef[Str],
-		to_fields => ArrayRef[Str],
+		fields => ArrayRef[&Id],
+		to_fields => ArrayRef[&Id],
 		options => Option[ArrayRef[Str]],
 	];
 
 	subtype 'MemoryKey', as Dict[
-		key => Str,
-		fields => ArrayRef[Str],
+		key => &Id,
+		fields => ArrayRef[&Id],
 	];
 
 	subtype 'FetchKey', as Dict[
-		fields => ArrayRef[Str],
+		fields => ArrayRef[&Id],
 	];
 
 	subtype 'Table', as Dict[
@@ -46,7 +50,7 @@ BEGIN {
 		name => Str,
 		type => Enum[qw/col ref bk m2m/],
 		col => Option[Aion::Aya::Table->OptionColumn], # столбец есть у col и ref. Описание его в column
-		ref => Option[Tuple[PackageName, Str, Maybe[Str]]], # ссылка на другую модель. Используется ref и bk
+		ref => Option[Tuple[PackageName, &Id, Maybe[&Id]]], # ссылка на другую модель. Используется ref, bk и m2m
 		table => Option[&Table], # для m2m связей – ссылка на промежуточную таблицу
 	];
 }
@@ -58,10 +62,10 @@ has pkg => (is => 'ro+', isa => PackageName);
 has next => (is => 'rw', isa => Undef|Object|Enum[qw/ -identity /]);
 
 # Поля
-has field => (is => 'ro', isa => HashRef[Field]);
+has field => (is => 'ro', isa => HashRef[Field], default => sub {+{}});
 
 # Имя таблицы в базе
-has table => (is => 'ro+', isa => Str);
+has table => (is => 'ro+', isa => &Id);
 
 # Опции таблицы в базе
 has options => (is => 'ro', isa => Undef|Str|ArrayLike|HashLike);
@@ -253,6 +257,9 @@ Aion::Aya::Model - метаданные модели Aya: таблица, пол
 	# Books who written the author
 	has books => (is => 'ro', isa => ArrayRef[Book], bk => -author);
 	
+	# Books written in collaboration
+	has cobooks => (is => 'ro', isa => ArrayRef[Book], bk => -coauthors);
+	
 	1;
 
 Файл lib/Entity/Book.pm:
@@ -274,6 +281,12 @@ Aion::Aya::Model - метаданные модели Aya: таблица, пол
 	
 	# Author who written a book
 	has author => (is => 'rw', isa => Author, ref => -books);
+	
+	# Co-authors who written a book with an author
+	has coauthors => (
+		is => 'rw',
+		isa => ArrayRef[Author],
+		m2m => {table => -co_authors_books, ref => -cobooks});
 	
 	1;
 

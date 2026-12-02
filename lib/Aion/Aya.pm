@@ -108,7 +108,7 @@ aspect col => sub {
 	$col->{order} //= 1+keys %{$model->{column}};
 	$col->{name} //= $name;
 	
-	Aion::Aya::Table->OptionColumn->validate($col, "$name/col");
+	Aion::Aya::Table->OptionColumn->{as}->validate($col, "$name/col");
 
 
 	my $field = {
@@ -117,7 +117,7 @@ aspect col => sub {
 		col => $col,
 	};
 
-	Aion::Aya::Model->Field->validate($field, "$name/col/field");
+	Aion::Aya::Model->Field->{as}->validate($field, "$name/col/field");
 	$model->{field}{$name} = $field;
 };
 
@@ -130,17 +130,18 @@ aspect ref => sub {
 	my $cls = $feature->{pkg};
 	my $model = $META{$cls};
 	my $name = $feature->{name};
+	my $od = Aion::Aya::Model->Od;
 
 	Dict([
-		ref_field => Option[Str],
-		bk_field => Option[Str],
+		ref => Option[$od],
+		bk => Option[$od],
 		col => Option[Aion::Aya::Table->OptionColumn],
 	])->validate($value, "$name/ref") if ref $value;
 	
 	my $ref_field = ref $value? $value->{ref_field} // 'id': 'id';
 
-	my $bk_field = $value eq 1? undef: ref $value? $value->{bk_field}: $value =~ s/^-//;
-	
+	my $bk_field = $value eq 1? undef: ref $value? $value->{bk_field}: $value =~ s/^-//r;
+
 	my $ref = Aion::Aya::Model->get_ref($feature);
 
 	my $col = ref $value? $value->{col} // {}: {};
@@ -154,7 +155,7 @@ aspect ref => sub {
 		ref => [$ref, $ref_field, $bk_field],
 	};
 
-	Aion::Aya::Model->Field->validate($field, "$name/ref/field");
+	Aion::Aya::Model->Field->{as}->validate($field, "$name/ref/field");
 	$model->{field}{$name} = $field;
 };
 
@@ -177,7 +178,7 @@ aspect bk => sub {
 		ref => [$ref, $ref_field, undef],
 	};
 
-	Aion::Aya::Model->Field->validate($field, "$name/bk/field");
+	Aion::Aya::Model->Field->{as}->validate($field, "$name/bk/field");
 	$model->{field}{$name} = $field;
 };
 
@@ -201,35 +202,35 @@ aspect m2m => sub {
 	my $model = $META{$cls};
 	my $name = $feature->{name};
 
+	unless(ref $value) {
+		my $bk_field = $value eq 1? undef: $value =~ s/^-//r;
+		$value = {};
+		$value->{bk} = $bk_field if $bk_field ne '';
+	}
+
+	my $od = Aion::Aya::Model->Od;
+	
 	Dict([
-		table => Option[Str],
-		options => Option[ArrayRef[Str]],
-		ref_field => Option[Str],
-		bk_field => Option[Str],
+		ref => Option[$od],
+		bk => Option[$od],
+		table => Option[$od],
 		ref_col => Option[Aion::Aya::Table->OptionColumn],
 		bk_col => Option[Aion::Aya::Table->OptionColumn],
-	])->validate($value, "$name/m2m") if ref $value;
+		options => Option[ArrayRef[Str]],
+	])->validate($value, "$name/m2m");
 
 	my $ref_cls = Aion::Aya::Model->get_bk($feature);
-	my $ref_model = Aion::Aya::Model->get($ref_cls);
+	my $ref_field = $value->{ref} // 'id';
+	$ref_field =~ s/^-//;
+	my $bk_field = $value->{bk};
+	$bk_field =~ s/^-// if defined $bk_field;
 
-	my $ref_field = ref $value? $value->{ref_field} // 'id': 'id';
-	my $bk_field = $value eq 1? undef: ref $value? $value->{bk_field}: $value =~ s/^-//;
-
-	# Промежуточная таблица: имя можно задать, иначе — имена таблиц через "2" с постфиксом _m2m
-	my $table = ref $value? $value->{table}: undef;
-	$table //= join('2', $model->{table}, $ref_model->{table}) . '_m2m';
-
-	# Столбцы промежуточной таблицы: слева — ссылка на класс с m2m, справа — на класс из isa
-	my $left_col  = ref $value? {%{ $value->{ref_col} // {} }}: {};
-	my $right_col = ref $value? {%{ $value->{bk_col} // {} }}: {};
-	$left_col->{name}  //= $model->{table} . '_id';
-	$right_col->{name} //= $ref_model->{table} . '_id';
-
+	# Описание промежуточной таблицы
 	my $m2m_table = {
-		left_col  => $left_col,
-		right_col => $right_col,
-		options   => ref $value? $value->{options} // []: [],
+		$value->{table}? (table => $value->{table} =~ s/^-//r): (),
+		$value->{options}? (options => $value->{options}): (),
+		$value->{ref_col}? (ref_col => $value->{ref_col}): (),
+		$value->{bk_col}? (bk_col => $value->{bk_col}): (),
 	};
 
 	my $field = {
@@ -239,7 +240,7 @@ aspect m2m => sub {
 		table => $m2m_table,
 	};
 
-	Aion::Aya::Model->Field->validate($field, "$name/m2m/field");
+	Aion::Aya::Model->Field->{as}->validate($field, "$name/m2m/field");
 	$model->{field}{$name} = $field;
 };
 
@@ -306,7 +307,7 @@ Aion::Aya - ORM
 
 	package Liberia::Storage::Author::Author;
 	use common::sense;
-	use constant Book => 'Liberia::Storage::Book::Book';
+	use aliased 'Liberia::Storage::Book::Book';
 	
 	use Aion with => 'Aion::Aya';
 	
@@ -334,7 +335,7 @@ Aion::Aya - ORM
 
 	package Liberia::Storage::Book::Book;
 	use common::sense;
-	use constant Author => 'Liberia::Storage::Author::Author';
+	use aliased 'Liberia::Storage::Author::Author';
 	
 	use Aion with => 'Aion::Aya';
 	
@@ -418,7 +419,7 @@ Aion::Aya - ORM
 		my ($self) = @_;
 	
 		map +{
-			id => $_->id,
+			id => $_->Id,
 			title => $_->title,
 		}, $self->book_box->all;
 	}

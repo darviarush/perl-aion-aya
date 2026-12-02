@@ -27,6 +27,9 @@ use common::sense; use open qw/:std :utf8/;  use Carp qw//; use Cwd qw//; use Fi
 #>> # Books who written the author
 #>> has books => (is => 'ro', isa => ArrayRef[Book], bk => -author);
 #>> 
+#>> # Books written in collaboration
+#>> has cobooks => (is => 'ro', isa => ArrayRef[Book], bk => -coauthors);
+#>> 
 #>> 1;
 #@< EOF
 # 
@@ -49,6 +52,12 @@ use common::sense; use open qw/:std :utf8/;  use Carp qw//; use Cwd qw//; use Fi
 #>> 
 #>> # Author who written a book
 #>> has author => (is => 'rw', isa => Author, ref => -books);
+#>> 
+#>> # Co-authors who written a book with an author
+#>> has coauthors => (
+#>> 	is => 'rw',
+#>> 	isa => ArrayRef[Author],
+#>> 	m2m => {table => -co_authors_books, ref => -cobooks});
 #>> 
 #>> 1;
 #@< EOF

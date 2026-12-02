@@ -8,9 +8,11 @@ use List::Util qw//;
 use Aion;
 
 BEGIN {
+	subtype 'Id', as StrMatch[qr/^[a-z_]\w*\z/ai];
+
 	my %COLUMN = (
-		name => Str,
-		type => Str,
+		name => &Id,
+		type => Enum[qw/col ref bk m2m/],
 		is_nullable => Bool,
 		default => Str,
 		options => Str,
@@ -24,27 +26,27 @@ BEGIN {
 
 	# У первичного ключа нет имени
 	subtype 'PrimaryKey', as Dict[
-		columns => ArrayRef[Str],
+		columns => ArrayRef[&Id],
 		options => ArrayRef[Str],
 	];
 
 	subtype 'Key', as Dict[
-		name => Str,
-		columns => ArrayRef[Str],
+		name => &Id,
+		columns => ArrayRef[&Id],
 		options => ArrayRef[Str],
 	];
 
 	subtype 'ForeignKey', as Dict[
-		name => Str,
+		name => &Id,
 		to_table => PackageName,
-		columns => ArrayRef[Str],
-		to_columns => ArrayRef[Str],
-		options => ArrayRef[Str],
+		columns => ArrayRef[&Id],
+		to_columns => ArrayRef[&Id],
+		options => ArrayRef[&Str],
 	];
 }
 
 # Имя таблицы в базе
-has table => (is => 'ro+', isa => Str);
+has table => (is => 'ro+', isa => &Id);
 
 # Опции таблицы в базе
 has options => (is => 'ro', isa => Undef|Str|ArrayLike|HashLike);
