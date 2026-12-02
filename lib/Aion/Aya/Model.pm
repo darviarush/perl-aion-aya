@@ -47,7 +47,7 @@ BEGIN {
 	];
 	
 	subtype 'Field', as Dict[
-		name => Str,
+		name => &Id,
 		type => Enum[qw/col ref bk m2m/],
 		col => Option[Aion::Aya::Table->OptionColumn], # столбец есть у col и ref. Описание его в column
 		ref => Option[Tuple[PackageName, &Id, Maybe[&Id]]], # ссылка на другую модель. Используется ref, bk и m2m
