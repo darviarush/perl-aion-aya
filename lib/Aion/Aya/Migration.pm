@@ -4,10 +4,10 @@ use common::sense;
 
 use Guard qw/guard/;
 
-use Aion;
+use Aion -role;
 
 # Адаптер
-req adapter => (is => 'ro', isa => Object['Aion::Aya::Adapter']);
+req adapter => (is => 'ro', isa => 'Aion::Aya::Adapter');
 
 # Выполняет sql
 sub add_sql :Isa(Me => Str => PositiveInt) {

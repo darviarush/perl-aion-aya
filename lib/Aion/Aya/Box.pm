@@ -50,7 +50,7 @@ sub ASC() {
 #@category Функции и унарные операторы
 
 sub EXISTS {
-	my ($self) = @_;
+	my ($op) = @_;
 	Fn->new(name => 'exists', args => [$op]);
 }
 

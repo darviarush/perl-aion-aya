@@ -65,9 +65,9 @@ use common::sense;
 
 use Aion;
 
-extends 'Aion::Aya::Migration';
+with 'Aion::Aya::Migration';
 
-has adapter => (is => 'ro', isa => Object['Aion::Aya::Adapter'], eon => $adapter_eon_key);
+has adapter => (is => 'ro', isa => 'Aion::Aya::Adapter', eon => $adapter_eon_key);
 
 sub up {
 	my (\$self) = \@_;
