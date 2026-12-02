@@ -32,7 +32,7 @@ BEGIN {
 	];
 
 	subtype 'MemoryKey', as Dict[
-		key => &Id,
+		key => Str,
 		fields => ArrayRef[&Id],
 	];
 
@@ -40,9 +40,11 @@ BEGIN {
 		fields => ArrayRef[&Id],
 	];
 
-	subtype 'Table', as Dict[
-		left_col => Aion::Aya::Table->OptionColumn,
-		right_col => Aion::Aya::Table->OptionColumn,
+	# Промежуточная таблица для m2m
+	my $m2mTable = Dict[
+		table => Option[&Id],
+		ref => Option[Aion::Aya::Table->OptionColumn],
+		bk => Option[Aion::Aya::Table->OptionColumn],
 		options => Option[ArrayRef[Str]],
 	];
 	
@@ -51,7 +53,7 @@ BEGIN {
 		type => Enum[qw/col ref bk m2m/],
 		col => Option[Aion::Aya::Table->OptionColumn], # столбец есть у col и ref. Описание его в column
 		ref => Option[Tuple[PackageName, &Id, Maybe[&Id]]], # ссылка на другую модель. Используется ref, bk и m2m
-		table => Option[&Table], # для m2m связей – ссылка на промежуточную таблицу
+		table => Option[$m2mTable], # для m2m связей – ссылка на промежуточную таблицу
 	];
 }
 
