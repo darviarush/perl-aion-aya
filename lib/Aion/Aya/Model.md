@@ -8,6 +8,7 @@ Aion::Aya::Model - метаданные модели Aya: таблица, пол
 ```perl
 package Entity::Author;
 use common::sense;
+use aliased 'Entity::Book';
 
 use Aion with => 'Aion::Aya';
 
@@ -24,7 +25,7 @@ has name => (is => 'ro', isa => NonEmptyStr, col => 1, unique => 1);
 has gender => (is => 'ro', isa => Enum['male', 'female'], col => 1, index => 1);
 
 # Books who written the author
-has books => (is => 'ro', isa => ArrayRef[Object['Entity::Book']], bk => -author);
+has books => (is => 'ro', isa => ArrayRef[Book], bk => -author);
 
 1;
 ```
@@ -33,6 +34,7 @@ has books => (is => 'ro', isa => ArrayRef[Object['Entity::Book']], bk => -author
 ```perl
 package Entity::Book;
 use common::sense;
+use aliased 'Entity::Author';
 
 use Aion with => 'Aion::Aya';
 
@@ -46,7 +48,7 @@ has id => (is => 'ro', isa => Nat, pk => 1, next => -identity);
 has title => (is => 'rw', isa => NonEmptyStr, col => 1, unique => 1);
 
 # Author who written a book
-has author => (is => 'rw', isa => Object['Entity::Author'], ref => -books);
+has author => (is => 'rw', isa => Author, ref => -books);
 
 1;
 ```

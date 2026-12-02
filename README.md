@@ -30,7 +30,7 @@ aion:
 ```perl
 package Liberia::Storage::Author::Author;
 use common::sense;
-use aliased 'Liberia::Storage::Book::Book';
+use constant Book => 'Liberia::Storage::Book::Book';
 
 use Aion with => 'Aion::Aya';
 
@@ -59,7 +59,7 @@ has cobooks => (is => 'ro', isa => ArrayRef[Book], bk => -coauthors);
 ```perl
 package Liberia::Storage::Book::Book;
 use common::sense;
-use aliased 'Liberia::Storage::Author::Author';
+use constant Author => 'Liberia::Storage::Author::Author';
 
 use Aion with => 'Aion::Aya';
 
